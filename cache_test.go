@@ -43,6 +43,94 @@ func (mock *mockTimer) NowCallsCount() int {
 	return int(atomic.LoadUint32(&mock.nowCallsCnt))
 }
 
+func TestNewCacheDefaultSegmentCount(t *testing.T) {
+	cache := NewCache(1024)
+	if len(cache.segments) != defaultSegmentCount {
+		t.Fatalf("len(cache.segments)=%d, want %d", len(cache.segments), defaultSegmentCount)
+	}
+	if len(cache.locks) != defaultSegmentCount {
+		t.Fatalf("len(cache.locks)=%d, want %d", len(cache.locks), defaultSegmentCount)
+	}
+	if cache.segmentMask != uint64(defaultSegmentCount-1) {
+		t.Fatalf("cache.segmentMask=%d, want %d", cache.segmentMask, defaultSegmentCount-1)
+	}
+
+	cache = NewCacheCustomTimer(1024, &mockTimer{})
+	if len(cache.segments) != defaultSegmentCount {
+		t.Fatalf("len(cache.segments)=%d, want %d", len(cache.segments), defaultSegmentCount)
+	}
+}
+
+func TestNewCacheWithSegments(t *testing.T) {
+	segmentCount := 64
+	cache := NewCacheWithSegments(1024, segmentCount)
+	if len(cache.segments) != segmentCount {
+		t.Fatalf("len(cache.segments)=%d, want %d", len(cache.segments), segmentCount)
+	}
+	if len(cache.locks) != segmentCount {
+		t.Fatalf("len(cache.locks)=%d, want %d", len(cache.locks), segmentCount)
+	}
+	if cache.segmentMask != uint64(segmentCount-1) {
+		t.Fatalf("cache.segmentMask=%d, want %d", cache.segmentMask, segmentCount-1)
+	}
+
+	keys := make([][]byte, 0, 128)
+	for i := 0; i < 128; i++ {
+		key := []byte(fmt.Sprintf("custom-key-%03d", i))
+		value := []byte(fmt.Sprintf("custom-val-%03d", i))
+		if err := cache.Set(key, value, 0); err != nil {
+			t.Fatalf("Set(%q): %v", key, err)
+		}
+		keys = append(keys, key)
+	}
+
+	values, errs := cache.MultiGet(keys)
+	for i := range keys {
+		wantValue := []byte(fmt.Sprintf("custom-val-%03d", i))
+		if errs[i] != nil || !bytes.Equal(values[i], wantValue) {
+			t.Fatalf("MultiGet(%q): value=%q, err=%v, want value=%q, err=nil", keys[i], values[i], errs[i], wantValue)
+		}
+	}
+
+	seen := make(map[string]bool, len(keys))
+	it := cache.NewIterator()
+	for entry := it.Next(); entry != nil; entry = it.Next() {
+		seen[string(entry.Key)] = true
+	}
+	for _, key := range keys {
+		if !seen[string(key)] {
+			t.Fatalf("iterator did not return key %q", key)
+		}
+	}
+}
+
+func TestNewCacheCustomTimerWithSegments(t *testing.T) {
+	timer := &mockTimer{}
+	cache := NewCacheCustomTimerWithSegments(1024, timer, 32)
+	if len(cache.segments) != 32 {
+		t.Fatalf("len(cache.segments)=%d, want 32", len(cache.segments))
+	}
+	if err := cache.Set([]byte("key"), []byte("value"), 1); err != nil {
+		t.Fatalf("Set: %v", err)
+	}
+	if timer.NowCallsCount() == 0 {
+		t.Fatal("custom timer was not used")
+	}
+}
+
+func TestNewCacheWithSegmentsRequiresPowerOfTwo(t *testing.T) {
+	for _, segmentCount := range []int{-2, 0, 3, 257} {
+		t.Run(strconv.Itoa(segmentCount), func(t *testing.T) {
+			defer func() {
+				if recover() == nil {
+					t.Fatalf("NewCacheWithSegments did not panic for segmentCount=%d", segmentCount)
+				}
+			}()
+			NewCacheWithSegments(1024, segmentCount)
+		})
+	}
+}
+
 func TestFreeCache(t *testing.T) {
 	cache := NewCache(1024)
 	if cache.HitRate() != 0 {

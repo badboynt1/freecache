@@ -51,6 +51,10 @@ fmt.Println("deleted key ", affected)
 fmt.Println("entry count ", cache.EntryCount())
 ```
 
+The default constructors shard the data set into 256 segments. If you need to
+tune the number of segments per cache instance, use `NewCacheWithSegments` or
+`NewCacheCustomTimerWithSegments`; the segment count must be a power of two.
+
 ## Notice
 
 * Memory is preallocated.
@@ -65,8 +69,9 @@ since 8:15::01), the actual duration will be `X-800ms`.
 ## How it is done
 
 FreeCache avoids GC overhead by reducing the number of pointers.
-No matter how many entries stored in it, there are only 512 pointers.
-The data set is sharded into 256 segments by the hash value of the key.
+No matter how many entries stored in it, the default configuration has only 512 pointers.
+By default, the data set is sharded into 256 segments by the hash value of the key.
+The number of segments can also be configured per cache instance.
 Each segment has only two pointers, one is the ring buffer that stores keys and values, 
 the other one is the index slice which used to lookup for an entry.
 Each segment has its own lock, so it supports high concurrent access.
