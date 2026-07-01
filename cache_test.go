@@ -104,6 +104,28 @@ func TestNewCacheWithSegments(t *testing.T) {
 	}
 }
 
+func TestNewCacheWithSegmentsAllowsLargerEntries(t *testing.T) {
+	key := []byte("large-entry")
+	value := bytes.Repeat([]byte("x"), 8*1024)
+
+	defaultCache := NewCache(minBufSize)
+	if err := defaultCache.Set(key, value, 0); err != ErrLargeEntry {
+		t.Fatalf("default segment count Set error=%v, want ErrLargeEntry", err)
+	}
+
+	cache := NewCacheWithSegments(minBufSize, 8)
+	if err := cache.Set(key, value, 0); err != nil {
+		t.Fatalf("custom segment count Set error=%v, want nil", err)
+	}
+	got, err := cache.Get(key)
+	if err != nil {
+		t.Fatalf("custom segment count Get error=%v, want nil", err)
+	}
+	if !bytes.Equal(got, value) {
+		t.Fatalf("custom segment count Get returned %d bytes, want %d bytes", len(got), len(value))
+	}
+}
+
 func TestNewCacheCustomTimerWithSegments(t *testing.T) {
 	timer := &mockTimer{}
 	cache := NewCacheCustomTimerWithSegments(1024, timer, 32)

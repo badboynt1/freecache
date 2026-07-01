@@ -38,7 +38,7 @@ func NewCache(size int) (cache *Cache) {
 
 // NewCacheWithSegments returns a newly initialized cache by size and segment count.
 // The cache size will be set to 512KB at minimum.
-// segmentCount must be a power of two.
+// segmentCount must be a power of two, otherwise this function panics.
 func NewCacheWithSegments(size int, segmentCount int) (cache *Cache) {
 	return NewCacheCustomTimerWithSegments(size, defaultTimer{}, segmentCount)
 }
@@ -49,7 +49,7 @@ func NewCacheCustomTimer(size int, timer Timer) (cache *Cache) {
 }
 
 // NewCacheCustomTimerWithSegments returns new cache with custom timer and segment count.
-// segmentCount must be a power of two.
+// segmentCount must be a power of two, otherwise this function panics.
 func NewCacheCustomTimerWithSegments(size int, timer Timer, segmentCount int) (cache *Cache) {
 	if !isPowerOfTwo(segmentCount) {
 		panic("freecache: segmentCount must be a power of two")

@@ -53,7 +53,8 @@ fmt.Println("entry count ", cache.EntryCount())
 
 The default constructors shard the data set into 256 segments. If you need to
 tune the number of segments per cache instance, use `NewCacheWithSegments` or
-`NewCacheCustomTimerWithSegments`; the segment count must be a power of two.
+`NewCacheCustomTimerWithSegments`; the segment count must be a power of two,
+otherwise these constructors panic.
 
 ## Notice
 
