@@ -23,7 +23,7 @@ type Entry struct {
 // The order of the entries is not guaranteed.
 // If there is no more entries to return, nil will be returned.
 func (it *Iterator) Next() *Entry {
-	for it.segmentIdx < 256 {
+	for it.segmentIdx < len(it.cache.segments) {
 		entry := it.nextForSegment(it.segmentIdx)
 		if entry != nil {
 			return entry
@@ -39,7 +39,7 @@ func (it *Iterator) nextForSegment(segIdx int) *Entry {
 	it.cache.locks[segIdx].Lock()
 	defer it.cache.locks[segIdx].Unlock()
 	seg := &it.cache.segments[segIdx]
-	for it.slotIdx < 256 {
+	for it.slotIdx < len(seg.slotLens) {
 		entry := it.nextForSlot(seg, it.slotIdx)
 		if entry != nil {
 			return entry
